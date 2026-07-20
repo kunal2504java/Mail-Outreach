@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+tracker.db
+
+# Personal / source data — kept out of the public repo.
+# (Re-run `python seed.py` locally after adding your own sheets.)
+*.xlsx
+*.pdf
