@@ -45,6 +45,20 @@ async function copy(text, label = "Copied") {
   catch { toast("Copy failed — select and copy manually", "err"); }
 }
 
+// Gmail web-compose URL: opens a prefilled compose window (auto-saves as a draft).
+// `acct` is the logged-in account index in login order (0 = first). No OAuth needed.
+function gmailUrl(acct, { to = "", subject = "", body = "" }) {
+  const q = ["view=cm", "fs=1", "tf=1"];
+  if (to) q.push("to=" + encodeURIComponent(to));
+  if (subject) q.push("su=" + encodeURIComponent(subject));
+  if (body) q.push("body=" + encodeURIComponent(body));
+  return `https://mail.google.com/mail/u/${acct || 0}/?` + q.join("&");
+}
+function openGmail(acct, parts) {
+  const w = window.open(gmailUrl(acct, parts), "_blank");
+  if (!w) toast("Allow pop-ups for this site to open Gmail", "err");
+}
+
 // ---------- state ----------
 const state = {
   meta: { counts: {}, stages: [], sectors: [], tiers: [], statuses: [], settings: {} },
@@ -331,7 +345,11 @@ function renderComposeOut() {
     </div>
     ${r.follow_up ? `<div class="follow"><b>Follow-up (3–4 days):</b> ${esc(r.follow_up)}</div>` : ""}
     <div class="out-foot">
-      <div style="display:flex; gap:6px; flex-wrap:wrap">
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center">
+        ${isEmail ? `<button class="btn gold sm" id="openGmail">✉ Open in Gmail</button>
+        <select id="gmailAcct" title="Which logged-in Gmail account (login order in this browser)" style="width:auto; padding:5px 7px; font-size:12px">
+          <option value="0">Acct 1</option><option value="1">Acct 2</option><option value="2">Acct 3</option>
+        </select>` : ""}
         ${isEmail ? `<button class="btn sm" id="copySubject">Copy subject</button>` : ""}
         <button class="btn sm" id="copyBody">Copy ${isEmail ? "body" : "message"}</button>
         ${isEmail ? `<button class="btn sm" id="copyBoth">Copy both</button>` : ""}
@@ -351,6 +369,13 @@ function renderComposeOut() {
   const cs = $("#copySubject"); if (cs) cs.addEventListener("click", () => copy(subj ? subj.text : "", "Subject copied"));
   $("#copyBody").addEventListener("click", () => copy(getBody(), (isEmail ? "Body" : "Message") + " copied"));
   const cb = $("#copyBoth"); if (cb) cb.addEventListener("click", () => copy((subj ? "Subject: " + subj.text + "\n\n" : "") + getBody(), "Copied"));
+  const og = $("#openGmail"), ga = $("#gmailAcct");
+  if (ga) ga.value = state.meta.settings.gmail_account || "0";
+  if (og) og.addEventListener("click", () => openGmail(ga ? ga.value : 0, { subject: subj ? subj.text : "", body: getBody() }));
+  if (ga) ga.addEventListener("change", () => {
+    state.meta.settings.gmail_account = ga.value;
+    api("/api/settings", { method: "POST", body: { gmail_account: ga.value } }).catch(() => {});
+  });
   $("#saveTracker").addEventListener("click", () => saveToTracker(getBody, subj));
 }
 
@@ -598,6 +623,7 @@ function trackerTable(rows) {
         <td><select class="status-sel" data-tstatus="${r.id}">${TRK_STATUS.map((s) => `<option value="${s}" ${r.status === s ? "selected" : ""}>${s.replace("_", " ")}</option>`).join("")}</select></td>
         <td><input type="date" data-follow="${r.id}" value="${esc((r.follow_up_at || "").slice(0, 10))}" style="width:150px"></td>
         <td><div class="row-actions">
+          ${r.channel === "email" ? `<button class="btn ghost sm" data-tgmail="${i}">Gmail</button>` : ""}
           <button class="btn ghost sm" data-tcopy="${i}">copy</button>
           <button class="btn ghost sm" data-tdel="${r.id}" title="delete">✕</button>
         </div></td>
@@ -617,6 +643,10 @@ function wireTracker(rows) {
   $$("#trackerTbl [data-tcopy]").forEach((b) => b.addEventListener("click", () => {
     const r = rows[+b.dataset.tcopy];
     copy((r.subject ? "Subject: " + r.subject + "\n\n" : "") + (r.body || ""), "Copied");
+  }));
+  $$("#trackerTbl [data-tgmail]").forEach((b) => b.addEventListener("click", () => {
+    const r = rows[+b.dataset.tgmail];
+    openGmail(state.meta.settings.gmail_account || 0, { subject: r.subject || "", body: r.body || "" });
   }));
   $$("#trackerTbl [data-tdel]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("Delete this draft?")) return;

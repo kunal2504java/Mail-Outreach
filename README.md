@@ -67,8 +67,11 @@ Keys live only in `.env` on your machine — they are **never** sent to the brow
    - Choose **channel** (Email / LinkedIn connection note / LinkedIn message) and
      **length** (Short / In-depth).
    - **Generate** → get 3–5 subject options (tagged *safe* / *risky*) + an editable
-     email in a preview frame + a follow-up suggestion. Copy any piece, or **Save
-     to tracker**.
+     email in a preview frame + a follow-up suggestion. Copy any piece, **Save to
+     tracker**, or **Open in Gmail** — pops open a prefilled Gmail compose window
+     (pick Acct 1/2/3 for your three inboxes) so every send stays 100% human. No
+     OAuth setup; Gmail auto-saves it as a draft. This is the deliverability-smart
+     alternative to full auto-send.
 4. **Pipeline** — your 362 target companies with tier / status / notes (edit inline).
 5. **Tracker** — every draft with its status (draft → sent → replied → no-reply)
    and follow-up date.
