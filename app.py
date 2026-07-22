@@ -2,9 +2,12 @@
 
 Serves the static UI and proxies data + Claude + Apify. Keys stay server-side.
 """
+import hmac
 import json
+from datetime import timedelta
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import (Flask, Response, jsonify, redirect, request,
+                   send_from_directory, session)
 
 import config
 import db
@@ -12,8 +15,89 @@ import linkedin
 import llm
 
 app = Flask(__name__, static_folder="static", static_url_path="")
+app.secret_key = config.SECRET_KEY
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=config.AUTH_ENABLED,   # prod is served over HTTPS
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
 
 db.init_db()
+
+
+# --- auth ------------------------------------------------------------------
+# A single shared-password gate, active only when APP_PASSWORD is set (prod).
+# Local dev leaves it unset, so the app opens with no login.
+
+_LOGIN_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outreach Cockpit - sign in</title>
+<style>
+  :root { --pine:#0E6E59; --ink:#14201c; --paper:#f6f4ee; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center;
+         background:var(--paper); color:var(--ink);
+         font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .card { width:min(360px,92vw); background:#fff; border:1px solid #e4e0d5;
+          border-radius:14px; padding:32px 28px; box-shadow:0 8px 30px rgba(20,32,28,.08); }
+  h1 { margin:0 0 4px; font-size:20px; color:var(--pine); }
+  p.sub { margin:0 0 22px; color:#6b7069; font-size:13px; }
+  label { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.05em;
+          color:#6b7069; margin-bottom:6px; }
+  input { width:100%; padding:11px 12px; border:1px solid #d7d3c7; border-radius:9px; font-size:15px; }
+  input:focus { outline:none; border-color:var(--pine); box-shadow:0 0 0 3px rgba(14,110,89,.12); }
+  button { width:100%; margin-top:16px; padding:11px; border:0; border-radius:9px;
+           background:var(--pine); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  button:hover { background:#0b5a49; }
+  .err { margin:14px 0 0; color:#b02a2a; font-size:13px; }
+</style></head>
+<body>
+  <form class="card" method="post" action="/login">
+    <h1>Outreach Cockpit</h1>
+    <p class="sub">Enter the access password to continue.</p>
+    <label for="pw">Password</label>
+    <input id="pw" name="password" type="password" autofocus autocomplete="current-password">
+    <button type="submit">Sign in</button>
+    {{err}}
+  </form>
+</body></html>"""
+
+
+@app.before_request
+def _require_login():
+    if not config.AUTH_ENABLED or session.get("authed"):
+        return None
+    if request.path == "/login":
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "unauthorized"}), 401
+    return redirect("/login")
+
+
+@app.get("/login")
+def login_page():
+    if session.get("authed") or not config.AUTH_ENABLED:
+        return redirect("/")
+    return Response(_LOGIN_PAGE.replace("{{err}}", ""), mimetype="text/html")
+
+
+@app.post("/login")
+def login_submit():
+    pw = request.form.get("password") or ""
+    if config.APP_PASSWORD and hmac.compare_digest(pw, config.APP_PASSWORD):
+        session["authed"] = True
+        session.permanent = True
+        return redirect("/")
+    page = _LOGIN_PAGE.replace("{{err}}", '<p class="err">Incorrect password. Try again.</p>')
+    return Response(page, mimetype="text/html", status=401)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect("/login")
 
 
 # --- helpers ---------------------------------------------------------------
@@ -66,19 +150,23 @@ def status():
 def meta():
     conn = db.get_conn()
 
-    def distinct(sql):
-        return [r[0] for r in conn.execute(sql).fetchall() if r[0]]
+    def distinct(col, table, extra=""):
+        rows = conn.execute(f"SELECT DISTINCT {col} AS v FROM {table} {extra} ORDER BY v").fetchall()
+        return [r["v"] for r in rows if r["v"]]
+
+    def count(table):
+        return conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
 
     out = {
-        "stages": distinct("SELECT DISTINCT funding_stage FROM funding ORDER BY funding_stage"),
-        "sectors": distinct("SELECT DISTINCT sector FROM funding WHERE sector IS NOT NULL ORDER BY sector"),
-        "tiers": distinct("SELECT DISTINCT priority_tier FROM companies ORDER BY priority_tier"),
-        "statuses": distinct("SELECT DISTINCT status FROM companies ORDER BY status"),
+        "stages": distinct("funding_stage", "funding"),
+        "sectors": distinct("sector", "funding", "WHERE sector IS NOT NULL"),
+        "tiers": distinct("priority_tier", "companies"),
+        "statuses": distinct("status", "companies"),
         "counts": {
-            "funding": conn.execute("SELECT COUNT(*) FROM funding").fetchone()[0],
-            "companies": conn.execute("SELECT COUNT(*) FROM companies").fetchone()[0],
-            "contacts": conn.execute("SELECT COUNT(*) FROM contacts").fetchone()[0],
-            "outreach": conn.execute("SELECT COUNT(*) FROM outreach").fetchone()[0],
+            "funding": count("funding"),
+            "companies": count("companies"),
+            "contacts": count("contacts"),
+            "outreach": count("outreach"),
         },
         "settings": load_settings(conn),
     }
@@ -155,15 +243,14 @@ def add_company():
     if existing:
         conn.close()
         return jsonify({"id": existing["id"], "duplicate": True})
-    cur = conn.execute(
+    new_id = db.insert(
+        conn,
         """INSERT INTO companies (name, category, why_qualifies, domain, priority_tier, status, notes, source)
            VALUES (?,?,?,?,?,?,?,?)""",
         (d.get("name"), d.get("category"), d.get("why_qualifies"), d.get("domain"),
          d.get("priority_tier"), d.get("status") or "Not Applied", d.get("notes"),
          d.get("source") or "manual"),
     )
-    conn.commit()
-    new_id = cur.lastrowid
     conn.close()
     return jsonify({"id": new_id})
 
@@ -286,7 +373,8 @@ def outreach():
 def add_outreach():
     d = body()
     conn = db.get_conn()
-    cur = conn.execute(
+    new_id = db.insert(
+        conn,
         """INSERT INTO outreach
            (contact_id, company_name, person_name, channel, length, subject, body, framework,
             status, follow_up_at, notes, model)
@@ -295,8 +383,6 @@ def add_outreach():
          d.get("length"), d.get("subject"), d.get("body"), d.get("framework"),
          d.get("status") or "draft", d.get("follow_up_at"), d.get("notes"), d.get("model")),
     )
-    conn.commit()
-    new_id = cur.lastrowid
     conn.close()
     return jsonify({"id": new_id})
 

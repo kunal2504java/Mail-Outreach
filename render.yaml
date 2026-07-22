@@ -1,0 +1,25 @@
+# Render deployment blueprint.
+# Data lives in Supabase Postgres (DATABASE_URL), so nothing is lost when the
+# free instance spins down. Secrets are set in the Render dashboard, not here.
+services:
+  - type: web
+    name: outreach-cockpit
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: MOCK_MODE
+        value: "0"                 # real Claude/Apify calls in prod
+      - key: DATABASE_URL          # Supabase Session-pooler connection string
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: APIFY_TOKEN
+        sync: false
+      - key: APP_PASSWORD          # password gate for the whole app
+        sync: false
+      - key: SECRET_KEY            # signs login cookies; auto-generated
+        generateValue: true
