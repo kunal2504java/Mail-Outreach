@@ -113,6 +113,7 @@ function newCompose(seed = {}) {
     mode: seed.mode || "linkedin",
     channel: "email",
     length: "short",
+    positioning: seed.positioning || "product",
     profile: seed.profile || null,
     funding: seed.funding || null,
     contact_id: seed.contact_id || null,
@@ -223,6 +224,12 @@ function renderComposeLeft() {
           <button data-len="long" class="${c.length === "long" ? "on" : ""}">In-depth</button>
         </div>
       </div>
+      <div class="opt-group"><span>Positioning</span>
+        <div class="seg" id="segPositioning">
+          <button data-pos="product" class="${c.positioning === "product" ? "on" : ""}">Product</button>
+          <button data-pos="technical" class="${c.positioning === "technical" ? "on" : ""}">Technical</button>
+        </div>
+      </div>
     </div>
     <button class="btn primary" id="genBtn" style="width:100%; justify-content:center; padding:11px">Generate ${c.channel === "email" ? "email" : "message"}</button>`;
 
@@ -232,6 +239,7 @@ function renderComposeLeft() {
   $$("#composeLeft .mode-tab").forEach((b) => b.addEventListener("click", () => { c.mode = b.dataset.mode; renderComposeLeft(); }));
   $$("#segChannel button").forEach((b) => b.addEventListener("click", () => { c.channel = b.dataset.ch; renderComposeLeft(); }));
   $$("#segLength button").forEach((b) => b.addEventListener("click", () => { c.length = b.dataset.len; renderComposeLeft(); }));
+  $$("#segPositioning button").forEach((b) => b.addEventListener("click", () => { c.positioning = b.dataset.pos; renderComposeLeft(); }));
   const clr = $("#clearFunding"); if (clr) clr.addEventListener("click", () => { c.funding = null; renderComposeLeft(); });
   const fb = $("#fetchLi"); if (fb) fb.addEventListener("click", fetchLinkedIn);
   $("#genBtn").addEventListener("click", generate);
@@ -273,7 +281,7 @@ async function fetchLinkedIn() {
 function composeCtx() {
   const c = state.compose, v = c.v;
   return {
-    channel: c.channel, length: c.length,
+    channel: c.channel, length: c.length, positioning: c.positioning,
     person_name: v.person_name || null, role_title: v.role_title || null, company: v.company || null,
     my_target_role: v.my_target_role || null,
     linkedin: c.profile || null,

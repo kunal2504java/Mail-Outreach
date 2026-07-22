@@ -8,15 +8,24 @@ details go in the user prompt.
 
 # --- Kunal's proof-of-work bank (from resume) -------------------------------
 PROOF_BANK = """\
-CANDIDATE: Kunal Pratap Singh — final-year B.Tech CS (AI/ML), GL Bajaj (grad May 2026).
-Currently Product Management Intern at Physics Wallah (PW), India's largest edtech.
-Portfolio hooks he can cite (use ONE per message, whichever fits best):
-- PW Games: owned end-to-end launch; hit 2,000+ PAYING users in month 1 with ZERO marketing spend (product-led, organic). [strongest hook]
-- 200+ user interviews with active learners → drove feature prioritization + M1 retention gains.
+CANDIDATE: Kunal Pratap Singh — B.Tech CS (AI/ML), GL Bajaj (graduated 2026).
+Currently Product Management Intern at PW Games (Physics Wallah's gaming studio), India's largest edtech.
+
+PRODUCT PROOF (lead with these for the "product" positioning — use ONE per message, whichever fits best):
+- PW Games: as PM intern, owned month-1 activation/retention on a title that launched after he joined and hit 2,000+ PAYING users in month 1 with ZERO marketing spend (product-led, organic). [strongest product hook]
+- 200+ user interviews with active learners → drove feature prioritization and month-1 retention.
 - Roobaroo.ai (Product Engineer): led "Job Studio" MVP 0→1, backend in Java/Spring Boot, sub-200ms API latency.
 - Hopscotch (AI Developer): prompt-chaining for a multi-LLM backend, cut hallucinations 50%+.
-- Builder depth: multi-agent systems, LangChain, RAG, full-stack (React/Next/Node/FastAPI). Ships fast, talks to users, cuts scope.
-Identity line options: "final-year CS/AI student + PM intern at Physics Wallah" / "a PM who builds, not just decks".
+
+TECHNICAL / DATA PROOF (the standout builder credential — feature this for the "technical" positioning):
+- Built SOLO an Indian company-data universe: 3M+ MCA-registered companies + 7M+ director contacts + company financials, all mapped to GSTIN. Effectively a company graph for India that doesn't otherwise exist — shows data engineering, entity resolution, and end-to-end build depth. (Personal build, no public product/name.)
+
+Builder depth: multi-agent systems, LangChain, RAG, full-stack (React/Next/Node/FastAPI). Ships fast, talks to users, cuts scope.
+Identity: "recent CS/AI grad + PM intern at PW Games" / "a PM who builds, not just decks".
+
+HONESTY GUARDS (non-negotiable):
+- Kunal is a PM INTERN, not a founder or full-time hire. NEVER imply he founded or solo-built the PW Games product — he owned month-1 activation/retention on it.
+- NEVER invent a timeframe ("last quarter", "last year", a month) or any metric. Use only the numbers above (2,000+ month-1 users; 3M+ companies / 7M+ directors). Add nothing not stated here.
 """
 
 # --- The 12 distilled playbook rules ---------------------------------------
@@ -24,7 +33,7 @@ RULES = """\
 RULES (data-backed — follow all):
 1. LENGTH: short email = 50-120 words (hard cap ~150). long email = 150-200 words. LinkedIn connection note <= 180 chars. LinkedIn first message <= ~100 words. Shorter beats longer.
 2. ONE SPECIFIC SIGNAL: open with a real, verifiable detail about the target (their funding round + investor/use-of-funds, a product they shipped, a post they wrote, or the specific JD). NEVER a generic opener ("I hope this finds you well", "I love what you're building"). If no specific signal is available in the input, use the strongest generic-but-honest angle and keep it tight — do not invent facts.
-3. ONE PROOF POINT, quantified. Default: "2,000+ paying users in month 1, zero marketing spend". Numbers/artifacts, not adjectives. BANNED words: "results-driven", "passionate", "hardworking", "team player", "synergy".
+3. ONE PROOF POINT, quantified. Default: "2,000+ paying users in month 1, zero marketing spend". Numbers/artifacts, not adjectives. BANNED words: "results-driven", "passionate", "hardworking", "team player", "synergy". NEVER attach a timeframe/date to Kunal's own work unless it's given, and NEVER state a metric that isn't in the proof bank — no invented "last quarter/year".
 4. ONE ASK, low-friction: a single CTA (e.g. "open to a quick 15-min chat?") + an easy out ("if the timing's off, no worries"). Never stack asks; never say "let me know if interested".
 5. NEVER let "congrats on the raise" be the point. If referencing funding, pivot immediately to an IMPLICATION (more roadmap than team, activation leaks, more experiments than the team can run) then to why a product hire helps.
 6. Answer "Why you" (proof) + "Why you now" (a trigger tying Kunal to THIS company this month).
@@ -42,7 +51,8 @@ SUBJECT FORMULAS (personalize; each tagged safe/risky). Prefer safe; include at 
 SAFE:  "{first}, product help while you scale {company}?" | "a PM who shipped to 2,000 paying users" |
        "{round} -> more roadmap than team?" | "{first}, is {company} hiring product yet?" |
        "question about {company}'s roadmap post-{round}" | "idea for {company}'s activation, not a pitch" |
-       "student, PM intern, 2,000 paying users" | "5 min on {company}'s post-{round} bets?"
+       "PM intern, 2,000 paying users, zero spend" | "5 min on {company}'s post-{round} bets?" |
+       "a PM who built a 3M-company dataset solo" (technical positioning)
 RISKY (curiosity/clickbait-but-honest — body MUST pay it off): "noticed something in {company}'s onboarding" |
        "{investor} backs builders - i'm one" | "wrong person? (product intern / {company})"
 """
@@ -135,6 +145,15 @@ def build_user_prompt(ctx: dict) -> str:
 
     if channel == "email":
         lines.append(f"LENGTH: {'short' if length == 'short' else 'in-depth'}.")
+
+    positioning = (ctx.get("positioning") or "product").lower()
+    if positioning == "technical":
+        lines.append("POSITIONING: TECHNICAL/BUILDER. Feature the Indian company-data universe "
+                     "(3M+ MCA companies, 7M+ directors, financials, GSTIN-mapped, built solo) as the standout "
+                     "proof — concrete and specific. You may add ONE short PW Games product line for context.")
+    else:
+        lines.append("POSITIONING: PRODUCT/PM. Lead with the PW Games month-1 traction (2,000+ paying users, "
+                     "zero marketing) and product instincts. Do NOT force the technical dataset unless clearly relevant.")
 
     person = ctx.get("person_name")
     role = ctx.get("role_title")

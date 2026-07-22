@@ -45,6 +45,7 @@ def _mock(ctx: dict) -> dict:
     length = ctx.get("length", "short")
     fund = ctx.get("funding") or {}
     stage = fund.get("funding_stage")
+    tech = (ctx.get("positioning") or "product").lower() == "technical"
     # Natural phrasing whether or not a funding round is attached.
     since = f"since the {stage} round" if stage else "for a while"
     after = f"after the {stage} round" if stage else "right now"
@@ -52,11 +53,17 @@ def _mock(ctx: dict) -> dict:
                   if stage else
                   f"Been following {company} — you're clearly moving fast, and that's usually when the roadmap outgrows the team.")
 
+    identity = "recent CS/AI grad + PM intern at PW Games"
+    proof = ("I built (solo) an Indian company-data universe — 3M+ MCA-registered companies, 7M+ director "
+             "contacts, and financials, all mapped to GSTIN (a company graph for India that doesn't otherwise exist)"
+             if tech else
+             "I owned month-1 activation on a title that hit 2,000+ paying users in its first month, zero marketing")
+
     if channel == "dm_note":
         return {
             "subjects": [],
-            "body": (f"Hi {person} — been following {company} {since}. Final-year CS/AI student + PM intern "
-                     f"building product for users, not decks. Would love to connect."),
+            "body": (f"Hi {person} — following {company} {since}. I'm a {identity} who builds for users, "
+                     f"not decks. Would love to connect."),
             "framework": "LinkedIn note (mock)",
             "follow_up": "After they accept, send the first message with one proof point + a 15-min ask.",
         }
@@ -65,7 +72,7 @@ def _mock(ctx: dict) -> dict:
             "subjects": [],
             "body": (f"Thanks for connecting, {person}!\n\nWon't bury the lede: I want to intern/APM somewhere "
                      f"I can actually build, and {company} is high on my list {after}.\n\nQuick proof I'm "
-                     f"not all talk — I shipped a product to 2,000+ paying users in month 1 with zero marketing.\n\n"
+                     f"not all talk — {proof}.\n\n"
                      f"Are you (or someone on your product team) open to a 15-min chat?"),
             "framework": "LinkedIn first message (mock)",
             "follow_up": "3-4 days later: share one concrete product idea for their onboarding as a value-add.",
@@ -73,21 +80,19 @@ def _mock(ctx: dict) -> dict:
 
     if length == "long":
         body = (f"Hi {person},\n\nI've been following {company} {since} — the pace you're moving at is "
-                f"exactly the phase where roadmaps outgrow the team.\n\nQuick why I'm writing: last year I built a "
-                f"product as a student, did the discovery, scoped the MVP, made the ruthless cut-list — and it hit "
-                f"2,000+ paying users in month 1 with zero marketing. Since then I've been a PM intern at Physics "
-                f"Wallah.\n\nSame instincts — talk to users, cut scope, ship fast — would help {company} turn that "
-                f"momentum into shipped experiments.\n\nOpen to a 15-min chat? If the timing's off, no worries at all.\n\n"
-                f"Thanks for reading,\nKunal")
+                f"exactly the phase where roadmaps outgrow the team.\n\nQuick why I'm writing: {proof}. "
+                f"(I'm a {identity}.)\n\nSame instincts — talk to users, cut scope, ship fast — would help "
+                f"{company} turn that momentum into shipped experiments.\n\nOpen to a 15-min chat? If the "
+                f"timing's off, no worries at all.\n\nThanks for reading,\nKunal")
     else:
-        body = (f"Hi {person},\n\n{raise_open}\n\nI'm a final-year CS/AI student + PM intern at Physics Wallah. Most "
-                f"relevant: I shipped a product to 2,000+ paying users in month 1, zero marketing.\n\nWorth a 15-min "
+        body = (f"Hi {person},\n\n{raise_open}\n\nI'm a {identity}. Most relevant: {proof}.\n\nWorth a 15-min "
                 f"chat about a product role at {company}?\n\nKunal")
 
     return {
         "subjects": [
             {"text": f"{person}, product help while you scale {company}?", "risk": "safe"},
-            {"text": "a PM who shipped to 2,000 paying users", "risk": "safe"},
+            ({"text": "a PM who built a 3M-company dataset solo", "risk": "safe"} if tech
+             else {"text": "a PM who shipped to 2,000 paying users", "risk": "safe"}),
             {"text": f"{person}, is {company} hiring product yet?", "risk": "safe"},
             {"text": f"noticed something in {company}'s onboarding", "risk": "risky"},
         ],
