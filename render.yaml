@@ -6,6 +6,7 @@ services:
     name: outreach-cockpit
     runtime: python
     plan: free
+    region: singapore            # closest free region to India / your Supabase
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
     envVars:
