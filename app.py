@@ -167,6 +167,8 @@ def meta():
             "companies": count("companies"),
             "contacts": count("contacts"),
             "outreach": count("outreach"),
+            "apm": conn.execute("SELECT COUNT(*) AS n FROM companies WHERE source = 'apm'").fetchone()["n"],
+            "founders": conn.execute("SELECT COUNT(*) AS n FROM companies WHERE source = 'founders_office'").fetchone()["n"],
         },
         "settings": load_settings(conn),
     }
@@ -222,6 +224,8 @@ def companies():
         where.append("priority_tier = ?"); params.append(q["tier"])
     if q.get("status"):
         where.append("status = ?"); params.append(q["status"])
+    if q.get("source"):
+        where.append("source = ?"); params.append(q["source"])
     sql = "SELECT * FROM companies"
     if where:
         sql += " WHERE " + " AND ".join(where)
@@ -262,6 +266,15 @@ def patch_company(cid):
                    {"status", "notes", "date_applied", "priority_tier", "contact_referral", "category"})
     conn.close()
     return jsonify({"updated": n})
+
+
+@app.delete("/api/companies/<int:cid>")
+def delete_company(cid):
+    conn = db.get_conn()
+    conn.execute("DELETE FROM companies WHERE id = ?", (cid,))
+    conn.commit()
+    conn.close()
+    return jsonify({"deleted": True})
 
 
 # --- contacts --------------------------------------------------------------

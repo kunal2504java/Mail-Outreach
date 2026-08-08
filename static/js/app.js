@@ -70,7 +70,7 @@ const state = {
 async function boot() {
   await refreshMeta();
   $$(".nav-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
-  go("compose");
+  go("apm");
 }
 
 async function refreshMeta() {
@@ -86,11 +86,9 @@ async function refreshMeta() {
 }
 
 const VIEWS = {
+  apm: { eyebrow: "product cos · APM", title: "APM Targets", render: () => renderTargets("apm") },
+  founders: { eyebrow: "seed / series A", title: "Founder's Office Targets", render: () => renderTargets("founders_office") },
   compose: { eyebrow: "generate", title: "Compose", render: renderCompose },
-  funding: { eyebrow: "recently funded", title: "Funding", render: renderFunding },
-  pipeline: { eyebrow: "target companies", title: "Pipeline", render: renderPipeline },
-  contacts: { eyebrow: "people", title: "Contacts", render: renderContacts },
-  tracker: { eyebrow: "outreach", title: "Tracker", render: renderTracker },
   settings: { eyebrow: "config", title: "Settings", render: renderSettings },
 };
 
@@ -480,7 +478,98 @@ function wireFundingRows(rows) {
 }
 
 // =====================================================================
-// PIPELINE
+// TARGETS (APM / Founder's Office) — the pipeline you're applying to
+// =====================================================================
+async function renderTargets(track) {
+  const m = state.meta;
+  const angle = track === "apm" ? "apm" : "founders_office";
+  const count = (track === "apm" ? m.counts.apm : m.counts.founders) || 0;
+  $("#topbarActions").innerHTML = `<span class="num" style="color:var(--faint)">${count} companies</span>`;
+  view.innerHTML = `
+    <div class="filters">
+      <input type="search" id="pSearch" placeholder="Search companies…">
+      <select id="pTier"><option value="">All tiers</option>${(m.tiers || []).map((t) => `<option>${esc(t)}</option>`).join("")}</select>
+      <select id="pStatus"><option value="">All statuses</option>${STATUS_OPTS.map((s) => `<option>${esc(s)}</option>`).join("")}</select>
+      <div class="grow"></div>
+      <input type="text" id="addName" placeholder="Add a company…" style="width:170px">
+      <button class="btn primary" id="addBtn">＋ Add</button>
+    </div>
+    <div id="pipeTbl"></div>`;
+
+  const load = async () => {
+    const p = new URLSearchParams();
+    p.set("source", track);
+    if ($("#pSearch").value.trim()) p.set("search", $("#pSearch").value.trim());
+    if ($("#pTier").value) p.set("tier", $("#pTier").value);
+    if ($("#pStatus").value) p.set("status", $("#pStatus").value);
+    $("#pipeTbl").innerHTML = `<div class="loading">loading…</div>`;
+    const rows = await api("/api/companies?" + p.toString());
+    $("#pipeTbl").innerHTML = targetsTable(rows);
+    wireTargets(rows, angle, track);
+  };
+  let t; const deb = () => { clearTimeout(t); t = setTimeout(load, 200); };
+  $("#pSearch").addEventListener("input", deb);
+  $("#pTier").addEventListener("change", load);
+  $("#pStatus").addEventListener("change", load);
+
+  const doAdd = async () => {
+    const name = $("#addName").value.trim();
+    if (!name) return;
+    try {
+      const res = await api("/api/companies", { method: "POST", body: { name, source: track, status: "Not Applied" } });
+      toast(res.duplicate ? "Already in your list" : "Added");
+      $("#addName").value = "";
+      await refreshMeta(); load();
+    } catch (e) { toast(e.message, "err"); }
+  };
+  $("#addBtn").addEventListener("click", doAdd);
+  $("#addName").addEventListener("keydown", (e) => { if (e.key === "Enter") doAdd(); });
+  load();
+}
+
+function targetsTable(rows) {
+  if (!rows.length) return `<div class="empty"><div class="big">No companies yet</div>Add one above.</div>`;
+  return `<div class="tbl-wrap"><table>
+    <thead><tr><th>Tier</th><th>Company</th><th>Why / signal</th><th style="width:160px">Status</th><th>Notes</th><th></th></tr></thead>
+    <tbody>${rows.map((r, i) => `
+      <tr>
+        <td><span class="tier ${String(r.priority_tier || "").includes("1") ? "t1" : ""}">${esc((r.priority_tier || "–").replace("Tier ", "T"))}</span></td>
+        <td><div class="t-strong">${esc(r.name)}</div>
+            ${r.domain ? `<div class="t-sub"><a href="${/^https?:/.test(r.domain) ? "" : "https://"}${esc(r.domain)}" target="_blank" rel="noopener">${esc(r.domain)}</a></div>` : ""}</td>
+        <td class="t-sub">${esc(String(r.why_qualifies || r.category || "").slice(0, 92))}</td>
+        <td><select class="status-sel" data-status="${r.id}">${STATUS_OPTS.map((s) => `<option ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+        <td><input type="text" class="note-in" data-note="${r.id}" value="${esc(r.notes || "")}" placeholder="notes…" style="min-width:140px"></td>
+        <td><div class="row-actions">
+          <button class="btn primary sm" data-tdraft="${i}">Draft</button>
+          <button class="btn ghost sm" data-tdel="${r.id}" title="remove">✕</button>
+        </div></td>
+      </tr>`).join("")}</tbody></table></div>`;
+}
+
+function wireTargets(rows, angle, track) {
+  $$("#pipeTbl [data-status]").forEach((sel) => sel.addEventListener("change", async () => {
+    try { await api(`/api/companies/${sel.dataset.status}`, { method: "PATCH", body: { status: sel.value } }); toast("Status updated"); }
+    catch (e) { toast(e.message, "err"); }
+  }));
+  $$("#pipeTbl [data-note]").forEach((inp) => {
+    let t; inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(async () => {
+      try { await api(`/api/companies/${inp.dataset.note}`, { method: "PATCH", body: { notes: inp.value } }); } catch { }
+    }, 600); });
+  });
+  $$("#pipeTbl [data-tdraft]").forEach((b) => b.addEventListener("click", () => {
+    const r = rows[+b.dataset.tdraft];
+    seedComposeAndGo({ mode: "company", company: r.name, angle,
+      my_target_role: state.meta.settings.default_target_role || "APM / Product Intern" });
+  }));
+  $$("#pipeTbl [data-tdel]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("Remove this company from your list?")) return;
+    try { await api(`/api/companies/${b.dataset.tdel}`, { method: "DELETE" }); toast("Removed"); await refreshMeta(); renderTargets(track); }
+    catch (e) { toast(e.message, "err"); }
+  }));
+}
+
+// =====================================================================
+// PIPELINE (legacy — not in nav)
 // =====================================================================
 async function renderPipeline() {
   const m = state.meta;
