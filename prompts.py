@@ -8,24 +8,25 @@ details go in the user prompt.
 
 # --- Kunal's proof-of-work bank (from resume) -------------------------------
 PROOF_BANK = """\
-CANDIDATE: Kunal Pratap Singh — B.Tech CS (AI/ML), GL Bajaj (graduated 2026).
-Currently Product Management Intern at PW Games (Physics Wallah's gaming studio), India's largest edtech.
+CANDIDATE: Kunal Pratap Singh — B.Tech CS (AI/ML), GL Bajaj (graduated 2026). Early-career product + operator. He has TWO resumes; match the email to the ANGLE chosen in the user prompt and do NOT blend both profiles in one email.
 
-PRODUCT PROOF (lead with these for the "product" positioning — use ONE per message, whichever fits best):
-- PW Games: as PM intern, owned month-1 activation/retention on a title that launched after he joined and hit 2,000+ PAYING users in month 1 with ZERO marketing spend (product-led, organic). [strongest product hook]
-- 200+ user interviews with active learners → drove feature prioritization and month-1 retention.
-- Roobaroo.ai (Product Engineer): led "Job Studio" MVP 0→1, backend in Java/Spring Boot, sub-200ms API latency.
-- Hopscotch (AI Developer): prompt-chaining for a multi-LLM backend, cut hallucinations 50%+.
+PROFILE A — PRODUCT / PM (PM-intern resume):
+- PW Games (PM Intern): owned month-1 activation/retention on a title that hit 2,000+ PAYING users in month 1 with ZERO marketing spend (product-led, organic). [strongest product hook]
+- 200+ user interviews with active learners → drove prioritization and month-1 retention.
 
-TECHNICAL / DATA PROOF (the standout builder credential — feature this for the "technical" positioning):
-- Built SOLO an Indian company-data universe: 3M+ MCA-registered companies + 7M+ director contacts + company financials, all mapped to GSTIN. Effectively a company graph for India that doesn't otherwise exist — shows data engineering, entity resolution, and end-to-end build depth. (Personal build, no public product/name.)
+PROFILE B — FOUNDER'S OFFICE / APM (Founder's Office resume, current full-time role):
+- Mindcase (Founder's Office): drove product adoption across 10+ BCG teams plus enterprise accounts incl. PhonePe & Prestige — owned onboarding, feedback loops, account expansion; ran outbound campaigns that opened new industry verticals from cold pipeline; turned hands-on usage + client conversations into product recommendations shipped by engineering.
+- Mindcase build: built the largest company dataset in the Indian market — CIN→GSTIN entity mapping with linked director details + company financials (3M+ companies, 7M+ directors), powering entity-resolution / diligence workflows on the platform.
+- Roobaroo.ai (Product Engineer): led "Job Studio" MVP 0→1; backend in Java/Spring Boot, sub-200ms API latency.
+- Hopscotch Games (AI Developer): prompt-chaining for a multi-LLM backend, cut hallucinations 50%+.
 
-Builder depth: multi-agent systems, LangChain, RAG, full-stack (React/Next/Node/FastAPI). Ships fast, talks to users, cuts scope.
-Identity: "recent CS/AI grad + PM intern at PW Games" / "a PM who builds, not just decks".
+SHARED: builder depth — multi-agent systems, LangChain, RAG, full-stack (React/Next/Node/FastAPI). Ships fast, talks to users, cuts scope.
 
 HONESTY GUARDS (non-negotiable):
-- Kunal is a PM INTERN, not a founder or full-time hire. NEVER imply he founded or solo-built the PW Games product — he owned month-1 activation/retention on it.
-- NEVER invent a timeframe ("last quarter", "last year", a month) or any metric. Use only the numbers above (2,000+ month-1 users; 3M+ companies / 7M+ directors). Add nothing not stated here.
+- Kunal is EARLY-CAREER: a PM INTERN (Profile A) and a Founder's-Office operator (Profile B) — NOT a founder, senior PM, or full Product Manager. Never inflate the title. For APM outreach he may say he wants to GROW INTO a PM role; never claim he already is one.
+- The Indian company dataset was built AT MINDCASE (his founder's-office role) — never call it a personal side-project or claim he owns it as his own product.
+- Match the email to the chosen ANGLE's profile; never blend PW Games and Mindcase facts into a single email.
+- NEVER invent a timeframe ("last quarter/year", a month) or any metric not listed above.
 """
 
 # --- The 12 distilled playbook rules ---------------------------------------
@@ -51,8 +52,8 @@ SUBJECT FORMULAS (personalize; each tagged safe/risky). Prefer safe; include at 
 SAFE:  "{first}, product help while you scale {company}?" | "a PM who shipped to 2,000 paying users" |
        "{round} -> more roadmap than team?" | "{first}, is {company} hiring product yet?" |
        "question about {company}'s roadmap post-{round}" | "idea for {company}'s activation, not a pitch" |
-       "PM intern, 2,000 paying users, zero spend" | "5 min on {company}'s post-{round} bets?" |
-       "a PM who built a 3M-company dataset solo" (technical positioning)
+       "operator / founder's-office hire for {company}?" | "APM who ships (not just decks)" |
+       "5 min on {company}'s post-{round} bets?" | "built india's largest company dataset (CIN->GSTIN)"
 RISKY (curiosity/clickbait-but-honest — body MUST pay it off): "noticed something in {company}'s onboarding" |
        "{investor} backs builders - i'm one" | "wrong person? (product intern / {company})"
 """
@@ -146,14 +147,21 @@ def build_user_prompt(ctx: dict) -> str:
     if channel == "email":
         lines.append(f"LENGTH: {'short' if length == 'short' else 'in-depth'}.")
 
-    positioning = (ctx.get("positioning") or "product").lower()
-    if positioning == "technical":
-        lines.append("POSITIONING: TECHNICAL/BUILDER. Feature the Indian company-data universe "
-                     "(3M+ MCA companies, 7M+ directors, financials, GSTIN-mapped, built solo) as the standout "
-                     "proof — concrete and specific. You may add ONE short PW Games product line for context.")
-    else:
-        lines.append("POSITIONING: PRODUCT/PM. Lead with the PW Games month-1 traction (2,000+ paying users, "
-                     "zero marketing) and product instincts. Do NOT force the technical dataset unless clearly relevant.")
+    angle = (ctx.get("angle") or ctx.get("positioning") or "apm").lower()
+    if angle.startswith("founder"):
+        lines.append("ANGLE: FOUNDER'S OFFICE. Pitch Kunal as a founder's right-hand / generalist operator using "
+                     "PROFILE B (Founder's Office resume): adoption across 10+ BCG teams + PhonePe/Prestige, outbound "
+                     "that opened new verticals, product recos shipped by eng, and the India company-data build. "
+                     "ASK for a founder's-office / early-operator seat. Emphasize 0-to-1, ownership, range.")
+    elif angle == "apm":
+        lines.append("ANGLE: APM (early-career product). Pitch Kunal for an APM / associate-PM seat using PROFILE B "
+                     "(Founder's Office resume, full-time) as credibility: product ownership at Roobaroo, product recos "
+                     "shipped at Mindcase, and the company-data build. Signal PM-track ambition HONESTLY (wants to grow "
+                     "into a full PM) — never claim he already is a PM. ASK for the APM seat.")
+    else:  # product / pm
+        lines.append("ANGLE: PRODUCT/PM. Lead from PROFILE A (PM-intern resume): PW Games month-1 traction "
+                     "(2,000+ paying users, zero marketing) and product instincts. ASK for a product role. "
+                     "Do NOT blend in the Mindcase facts.")
 
     person = ctx.get("person_name")
     role = ctx.get("role_title")
